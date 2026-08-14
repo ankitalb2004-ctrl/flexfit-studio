@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users, type User } from "@/db/schema";
+import { DomainError } from "./domain/errors";
 
 export const SESSION_COOKIE = "flexfit_session";
 
@@ -33,10 +34,25 @@ export type Context = Awaited<ReturnType<typeof createContext>>;
 
 const t = initTRPC.context<Context>().create({ transformer: superjson });
 
-export const router = t.router;
-export const publicProcedure = t.procedure;
+/**
+ * Domain error translation middleware.
+ * Intercepts typed DomainError instances thrown by services and converts them to TRPCErrors.
+ */
+const domainErrorMiddleware = t.middleware(async ({ next }) => {
+  try {
+    return await next();
+  } catch (err) {
+    if (err instanceof DomainError) {
+      throw err.toTRPCError();
+    }
+    throw err;
+  }
+});
 
-export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
+export const router = t.router;
+export const publicProcedure = t.procedure.use(domainErrorMiddleware);
+
+export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!ctx.user) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in required." });
   }

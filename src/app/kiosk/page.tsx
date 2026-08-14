@@ -4,10 +4,17 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { formatDateTime } from "@/lib/format";
 
+interface MemberSummary {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+}
+
 export default function KioskPage() {
   const { data: user } = trpc.auth.me.useQuery();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedMember, setSelectedMember] = useState<any>(null);
+  const [selectedMember, setSelectedMember] = useState<MemberSummary | null>(null);
   const [checkinSuccess, setCheckinSuccess] = useState<{ memberName: string; className: string } | null>(null);
 
   const lookupMember = trpc.members.lookupByEmailOrPhone.useQuery(
